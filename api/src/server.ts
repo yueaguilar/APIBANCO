@@ -39,7 +39,7 @@ const allowedBrowserOrigins = new Set([
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => callback(null, !origin || allowedBrowserOrigins.has(origin)),
   credentials: true,
-  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
