@@ -112,6 +112,13 @@ interface AdminUsage extends UsageSummary {
   requests: AdminApiRequest[];
 }
 
+interface ApiBancoCheck {
+  status: number;
+  durationMs: number;
+  data: unknown;
+  environment: 'SANDBOX';
+}
+
 const apiBase = location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://apibanco-4ytc.onrender.com';
 
 @Component({
@@ -172,6 +179,10 @@ export class App {
     () => this.organizations().filter((organization) => organization.status === 'active').length,
   );
   protected readonly usage = signal<UsageSummary | null>(null);
+  protected readonly apiBancoHealth = signal<ApiBancoCheck | null>(null);
+  protected readonly apiBancoPing = signal<ApiBancoCheck | null>(null);
+  protected readonly apiBancoLoading = signal(false);
+  protected readonly apiBancoError = signal('');
   protected readonly adminRequests = signal<AdminApiRequest[]>([]);
   protected readonly isPlatformAdmin = signal(false);
   protected readonly adminOrganizationsLoading = signal(false);
@@ -470,6 +481,47 @@ export class App {
     this.loadAdminAuditLogs();
     const expandedOrganizationId = this.expandedAdminOrganizationId();
     if (expandedOrganizationId) this.loadAdminApplications(expandedOrganizationId);
+  }
+
+  protected checkApiBanco() {
+    if (this.apiBancoLoading()) return;
+    this.apiBancoLoading.set(true);
+    this.apiBancoError.set('');
+    this.http.get<ApiBancoCheck>(`${apiBase}/v1/admin/apibanco/health`, { withCredentials: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => { this.apiBancoHealth.set(result); this.apiBancoLoading.set(false); },
+        error: (error: HttpErrorResponse) => { this.apiBancoError.set(this.apiBancoErrorMessage(error)); this.apiBancoLoading.set(false); },
+      });
+  }
+
+  protected pingApiBanco() {
+    if (this.apiBancoLoading()) return;
+    this.apiBancoLoading.set(true);
+    this.apiBancoError.set('');
+    this.http.post<ApiBancoCheck>(`${apiBase}/v1/admin/apibanco/ping`, {}, { withCredentials: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => { this.apiBancoPing.set(result); this.apiBancoLoading.set(false); },
+        error: (error: HttpErrorResponse) => { this.apiBancoError.set(this.apiBancoErrorMessage(error)); this.apiBancoLoading.set(false); },
+      });
+  }
+
+  private apiBancoErrorMessage(error: HttpErrorResponse): string {
+    const upstreamError = typeof error.error === 'object' && error.error !== null
+      ? (error.error as { error?: unknown }).error
+      : undefined;
+    if (upstreamError === 'upstream_401') return 'APIBANCO rechazó la API key Sandbox configurada.';
+    if (upstreamError === 'upstream_403') return 'APIBANCO autenticó la clave, pero el acceso de la aplicación está deshabilitado.';
+    const messages: Record<number, string> = {
+      401: 'La sesión administrativa no es válida. Inicia sesión de nuevo.',
+      403: 'Tu sesión no tiene permiso para usar este diagnóstico.',
+      429: 'Se alcanzó el límite de solicitudes. Inténtalo más tarde.',
+      502: 'APIBANCO no está disponible o no se pudo establecer conexión.',
+      503: 'La clave Sandbox no está configurada en el backend.',
+      504: 'APIBANCO tardó demasiado en responder.',
+    };
+    return messages[error.status] ?? 'No se pudo completar la solicitud de diagnóstico.';
   }
 
   protected searchAdminUsers() {

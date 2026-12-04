@@ -160,3 +160,11 @@ Si se expuso un JWT, considéralo comprometido y no lo reutilices. El endpoint d
 El esquema no registraba un nombre personal ni último acceso. El nombre ahora es opcional al registrar nuevas cuentas y se puede buscar; las cuentas antiguas muestran el correo como nombre alternativo. El último acceso se muestra como “No registrado” y no se inventa una fecha. La primera cuenta `platform_admin` continúa siendo un bootstrap operativo manual tras verificar identidad; después de aplicar 003, los administradores existentes pueden conceder roles desde el panel.
 - `GET /docs`, `GET /openapi.json` — documentación interactiva y especificación.
 - `GET /health/live`, `GET /health/ready` — comprobaciones operativas.
+
+## Diagnóstico de integración APIBANCO
+
+El portal ofrece un bloque **Integración APIBANCO** en el panel `platform_admin`. El backend usa `APIBANCO_BASE_URL` y `APIBANCO_API_KEY` para consultar los contratos comprobados en la API desplegada: `GET /health/live` y `POST /v1/integrations/ping` con `Authorization: Bearer <API key>`. El ping solo valida la identidad de la aplicación en Sandbox; no concede identidad ni permisos de usuario.
+
+Configura ambos valores en el entorno del backend (Render: Environment), tomando la clave directamente del gestor de secretos. `api/.env.example` documenta los nombres; nunca guardes una clave real en ese archivo o en el repositorio. El módulo backend exige HTTPS, usa timeout, evita llamadas simultáneas duplicadas y no devuelve detalles internos ni la credencial en errores. Los endpoints proxy `/v1/admin/apibanco/health` y `/v1/admin/apibanco/ping` requieren sesión y rol `platform_admin`.
+
+El contrato publicado no permite usar la API key para administrar organizaciones, usuarios, roles, aplicaciones o auditoría: esas rutas requieren una sesión de usuario y controles de permisos propios. No se exponen mediante este proxy.
