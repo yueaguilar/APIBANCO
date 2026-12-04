@@ -6,7 +6,7 @@
     </a>
     @if (organization(); as org) {
       <div class="topbar-account">
-        <span>{{ isPlatformAdmin() ? 'Administración de plataforma' : org.name }}</span>
+        <span>{{ isPlatformAdmin() ? 'Administración de plataforma' : 'Portal de APIs' }}</span>
         <button class="button button-quiet" type="button" (click)="logout()">Cerrar sesión</button>
       </div>
     } @else {
