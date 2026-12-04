@@ -9,7 +9,6 @@ import { SignJWT, jwtVerify } from 'jose';
 import { Pool, type PoolClient } from 'pg';
 import swaggerUi from 'swagger-ui-express';
 import { z } from 'zod';
-import { ApiBancoClient, ApiBancoError } from './services/apibanco.js';
 
 const scrypt = promisify(scryptCallback);
 const env = z.object({
@@ -19,13 +18,7 @@ const env = z.object({
   PORTAL_ORIGIN: z.string().url().optional(),
   API_ORIGIN: z.string().url().default('http://localhost:3000'),
   NODE_ENV: z.string().default('development'),
-  APIBANCO_BASE_URL: z.string().url().default('https://apibanco-4ytc.onrender.com'),
-  APIBANCO_API_KEY: z.string().min(1).optional(),
 }).parse(process.env);
-if (new URL(env.APIBANCO_BASE_URL).protocol !== 'https:') {
-  throw new Error('APIBANCO_BASE_URL must use HTTPS');
-}
-const apiBanco = new ApiBancoClient(env.APIBANCO_BASE_URL, env.APIBANCO_API_KEY);
 const configuredPortalOrigin = env.PORTAL_ORIGIN
   ?? (env.NODE_ENV === 'production' ? 'https://apibanco-e3112.web.app' : 'http://localhost:4200');
 const firebasePortalOrigin = 'https://apibanco-e3112.web.app';
@@ -181,8 +174,6 @@ const openApi = {
       },
     },
     '/v1/admin/usage/summary': { get: { summary: 'Resumen global y últimas 50 solicitudes de integración (solo administrador)', security: [{ sessionCookie: [] }], responses: { '200': { description: 'Consumo agregado y solicitudes registradas con organización, aplicación, dominio de origen y endpoint' } } } },
-    '/v1/admin/apibanco/health': { get: { summary: 'Comprobar salud del servicio APIBANCO configurado (solo administrador)', security: [{ sessionCookie: [] }], responses: { '200': { description: 'Resultado HTTP y duración del endpoint /health/live' }, '502': { description: 'Error de conexión' }, '504': { description: 'Tiempo de espera agotado' } } } },
-    '/v1/admin/apibanco/ping': { post: { summary: 'Validar la API key Sandbox configurada por el servidor (solo administrador)', security: [{ sessionCookie: [] }], responses: { '200': { description: 'Identificación de aplicación aceptada' }, '401': { description: 'Clave no aceptada' }, '403': { description: 'Acceso de API deshabilitado' }, '503': { description: 'Clave no configurada' } } } },
     '/v1/integrations/ping': { post: { summary: 'Validar identificación de aplicación con API key', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Identificación válida; Sandbox' }, '401': { description: 'Credencial inválida' } } } },
   },
   components: {
@@ -479,29 +470,6 @@ function requireOrganizationAdmin(req: Request, res: Response, next: NextFunctio
 function requirePlatformAdmin(req: Request, res: Response, next: NextFunction) {
   if (req.principal?.role !== 'platform_admin') return res.status(403).json({ error: 'insufficient_permissions' });
   next();
-}
-
-app.get('/v1/admin/apibanco/health', requireSession, requirePlatformAdmin, async (_req, res) => {
-  try {
-    res.json({ ...await apiBanco.health(), environment: 'SANDBOX' });
-  } catch (error) {
-    sendApiBancoError(res, error);
-  }
-});
-
-app.post('/v1/admin/apibanco/ping', requireSession, requirePlatformAdmin, async (_req, res) => {
-  try {
-    res.json({ ...await apiBanco.ping(), environment: 'SANDBOX' });
-  } catch (error) {
-    sendApiBancoError(res, error);
-  }
-});
-
-function sendApiBancoError(res: Response, error: unknown) {
-  if (error instanceof ApiBancoError) {
-    return res.status(error.status).json({ error: error.code, message: error.message });
-  }
-  return res.status(502).json({ error: 'upstream_unavailable', message: 'No se pudo consultar APIBANCO.' });
 }
 
 async function withTenant<T>(organizationId: string, operation: (client: PoolClient) => Promise<T>): Promise<T> {

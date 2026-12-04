@@ -77,49 +77,6 @@
           <span class="approval-state approved"><span class="status-dot"></span>Sesión de administrador</span>
         </div>
 
-        <article class="panel-card apibanco-diagnostic">
-          <div class="admin-panel-heading">
-            <div>
-              <p class="eyebrow">INTEGRACIÓN APIBANCO</p>
-              <h3>Diagnóstico del entorno SANDBOX</h3>
-              <p>El backend consulta el servicio con la clave configurada en el servidor. La clave nunca se envía al navegador.</p>
-            </div>
-            <div class="admin-actions">
-              <button class="button button-outline" type="button" (click)="checkApiBanco()" [disabled]="apiBancoLoading()">
-                {{ apiBancoLoading() ? 'Consultando…' : 'Comprobar conexión' }}
-              </button>
-              <button class="button button-primary" type="button" (click)="pingApiBanco()" [disabled]="apiBancoLoading()">
-                Validar API key Sandbox
-              </button>
-            </div>
-          </div>
-          @if (apiBancoError()) {
-            <div class="notice notice-error" role="alert">{{ apiBancoError() }}</div>
-          }
-          <div class="diagnostic-grid">
-            <div>
-              <strong>Servicio</strong>
-              <span>{{ apiBancoHealth() ? 'Conectado' : 'Sin comprobar' }}</span>
-              @if (apiBancoHealth(); as health) {
-                <small>HTTP {{ health.status }} · {{ health.durationMs }} ms</small>
-              }
-            </div>
-            <div>
-              <strong>Autenticación de aplicación</strong>
-              <span>{{ apiBancoPing() ? 'Aceptada' : 'Sin validar' }}</span>
-              @if (apiBancoPing(); as ping) {
-                <small>HTTP {{ ping.status }} · {{ ping.durationMs }} ms</small>
-              }
-            </div>
-          </div>
-          @if (apiBancoHealth(); as health) {
-            <details class="diagnostic-json"><summary>Respuesta de salud</summary><pre>{{ health.data | json }}</pre></details>
-          }
-          @if (apiBancoPing(); as ping) {
-            <details class="diagnostic-json"><summary>Respuesta de autenticación</summary><pre>{{ ping.data | json }}</pre></details>
-          }
-        </article>
-
         <div class="admin-summary">
           <article class="metric-card"><span>Por revisar</span><strong>{{ pendingOrganizationCount() }}</strong></article>
           <article class="metric-card"><span>Organizaciones activas</span><strong>{{ activeOrganizationCount() }}</strong></article>
